@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shouman | تقرير الزيارة - Visit Report Tracker</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Shouman Visits" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+    :root {
+      --brand-dark: #0f172a;
+      --brand-accent: #1e40af;
+      --brand-soft: #eff6ff;
+      --border-subtle: #e2e8f0;
+    }
+    html, body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .ltr-nums {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'Inter', 'Cairo', sans-serif;
+    }
+    .chip-active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+      box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+    }
+    .table-sticky-header th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background-color: #f8fafc;
+    }
+    .excel-grid td, .excel-grid th {
+      border-color: #e2e8f0;
+    }
+    .excel-grid tbody tr:hover {
+      background-color: #f8fafc;
+    }
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-modal-sheet, #print-modal-sheet * {
+        visibility: visible !important;
+      }
+      #print-modal-sheet {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 12mm !important;
+        width: 100% !important;
+        max-width: none !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-white/10 border border-white/20 shrink-0">
+          <svg viewBox="0 0 36 36" class="w-7 h-7" fill="none" aria-hidden="true">
+            <path d="M5 24L18 9L31 24H5Z" fill="#e2e8f0" fill-opacity="0.9"/>
+            <rect x="8" y="6" width="3" height="22" fill="#60a5fa"/>
+            <rect x="13" y="10" width="2.5" height="18" fill="#cbd5e1"/>
+            <rect x="4" y="25" width="28" height="3" rx="1" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold tracking-wide text-base sm:text-lg leading-none">SHOUMAN</span>
+            <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-600/30 text-blue-200 border border-blue-400/30">Marketing Sector</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5 truncate" data-i18n="appSubtitle">تقرير الزيارة — متتبع المأموريات والعملاء</p>
+        </div>
+      </div>
+
+      <!-- Primary Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700/80">
+        <button type="button" data-tab="form" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          <span data-i18n="tabForm">إدخال زيارة جديدة</span>
+        </button>
+        <button type="button" data-tab="tracker" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span data-i18n="tabTracker">جدول الإكسيل (السجل)</span>
+          <span id="nav-count-badge" class="ltr-nums text-[11px] px-1.5 py-0.5 rounded-full bg-white/15 text-white font-bold">0</span>
+        </button>
+        <button type="button" data-tab="dashboard" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span data-i18n="tabDashboard">الإحصائيات</span>
+        </button>
+      </nav>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="btn-export-xlsx-top" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm whitespace-nowrap">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span data-i18n="exportExcel">تصدير Excel</span>
+        </button>
+                        <button type="button" id="btn-cloud-sync" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold transition whitespace-nowrap" title="المزامنة السحابية مع Google Sheet">
+          <span id="cloud-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span class="hidden lg:inline" id="cloud-status-label">مزامنة الفريق</span>
+        </button>
+        <button type="button" id="btn-install-app" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm whitespace-nowrap">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span class="hidden sm:inline" id="install-btn-label">تثبيت التطبيق</span>
+        </button>
+        <button type="button" id="btn-lang-toggle" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition whitespace-nowrap">
+          <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+          <span id="lang-toggle-label">EN</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Tab Bar -->
+    <div class="md:hidden border-t border-slate-800 bg-slate-900/95 px-2 py-1.5 flex items-center justify-around gap-1">
+      <button type="button" data-tab="form" class="tab-btn-mobile flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
+        <span data-i18n="tabFormShort">زيارة جديدة</span>
+      </button>
+      <button type="button" data-tab="tracker" class="tab-btn-mobile flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+        <span data-i18n="tabTrackerShort">السجل</span>
+        <span id="mobile-count-badge" class="ltr-nums text-[10px] px-1.5 rounded-full bg-white/15">0</span>
+      </button>
+      <button type="button" data-tab="dashboard" class="tab-btn-mobile flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+        <span data-i18n="tabDashboardShort">تحليل</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Sample Data Notice Banner -->
+    <div id="sample-banner" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-900 no-print">
+      <div class="flex items-center gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span data-i18n="sampleBannerText">يحتوي السجل حالياً على مثالين توضيحيين لتجربة الجدول والإحصائيات. يمكنك تعديلهما أو مسحهما لبدء إدخال زياراتك الفعلية.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btn-clear-all-banner" class="px-2.5 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-amber-950 font-semibold text-xs transition" data-i18n="clearSample">مسح البيانات التجريبية</button>
+        <button type="button" id="btn-dismiss-banner" class="p-1 rounded-lg hover:bg-amber-200/50 text-amber-700" aria-label="Dismiss">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: NEW VISIT ENTRY FORM ==================== -->
+    <section id="view-form" class="space-y-5">
+      <!-- Edit Mode Indicator -->
+      <div id="edit-mode-bar" class="hidden rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 flex items-center justify-between gap-3 text-blue-900">
+        <div class="flex items-center gap-2 text-sm font-semibold">
+          <i data-lucide="pencil-line" class="w-4 h-4 text-blue-600"></i>
+          <span id="edit-mode-text">جاري تعديل تقرير الزيارة رقم</span>
+        </div>
+        <button type="button" id="btn-cancel-edit" class="px-3 py-1 rounded-lg bg-white border border-blue-300 hover:bg-blue-100 text-xs font-bold text-blue-800 transition" data-i18n="cancelEdit">إلغاء التعديل</button>
+      </div>
+
+      <form id="visit-form" class="space-y-5">
+        <!-- Section 1: Marketing Representative Details -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">1</div>
+              <h2 class="font-bold text-slate-900 text-base" data-i18n="secRep">بيانات مسؤول التسويق</h2>
+            </div>
+            <span class="text-xs font-medium text-slate-500" data-i18n="requiredHint">* حقول مطلوبة</span>
+          </div>
+          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label for="rep-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                <span data-i18n="lblRepName">مسؤول التسويق</span> <span class="text-rose-500">*</span>
+              </label>
+              <input id="rep-name" type="text" list="reps-datalist" required
+                placeholder="مثال: أحمد محمد"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition" />
+              <datalist id="reps-datalist"></datalist>
+            </div>
+            <div>
+              <label for="visit-date" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                <span data-i18n="lblVisitDate">تاريخ الزيارة</span> <span class="text-rose-500">*</span>
+              </label>
+              <input id="visit-date" type="date" required
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm ltr-nums focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Client Details (Up to 4 clients per report, matching paper form) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">2</div>
+              <div>
+                <h2 class="font-bold text-slate-900 text-base" data-i18n="secClients">بيانات العميل (حتى 4 عملاء لكل تقرير)</h2>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap" id="client-slot-tabs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div id="client-cards-container" class="p-5">
+            <!-- Active client card rendered by JS -->
+          </div>
+
+          <div class="px-5 py-3 bg-amber-50/70 border-t border-amber-100 text-xs text-amber-900 flex items-start gap-2">
+            <i data-lucide="asterisk" class="w-3.5 h-3.5 mt-0.5 text-amber-600 shrink-0"></i>
+            <span data-i18n="clientNote">ملحوظة: في حالة أن العميل محتمل يتم الإشارة إلى ذلك بجانب الجزء الخاص بالكود في بيانات العميل (استخدم خيار «عميل محتمل»).</span>
+          </div>
+        </div>
+
+        <!-- Section 3 & 4: Market Sector & Visit Type -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Market Sector -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">3</div>
+              <h2 class="font-bold text-slate-900 text-base" data-i18n="secSector">القطاع السوّقي</h2>
+            </div>
+            <div class="p-5">
+              <div id="sector-chips" class="flex flex-wrap gap-2.5"></div>
+              <p class="text-xs text-slate-500 mt-3" data-i18n="multiSelectHint">يمكنك اختيار أكثر من قطاع عند الحاجة.</p>
+            </div>
+          </div>
+
+          <!-- Visit Type -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">4</div>
+              <h2 class="font-bold text-slate-900 text-base" data-i18n="secVisitType">نوع الزيارة</h2>
+            </div>
+            <div class="p-5">
+              <div id="visit-type-chips" class="flex flex-wrap gap-2.5"></div>
+              <p class="text-xs text-slate-500 mt-3" data-i18n="visitTypeHint">اختر نوع الزيارة (يمكن تحديد أكثر من خيار).</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5 & 6: Itinerary & Assignments -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Itinerary Report -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">5</div>
+              <h2 class="font-bold text-slate-900 text-base" data-i18n="secItinerary">تقرير خط سير المأمورية</h2>
+            </div>
+            <div class="p-5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">1</span>
+                <input id="itinerary-1" type="text" placeholder="البند الأول من خط السير أو ملخص الزيارة..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">2</span>
+                <input id="itinerary-2" type="text" placeholder="البند الثاني..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">3</span>
+                <input id="itinerary-3" type="text" placeholder="البند الثالث..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Assignments -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">6</div>
+              <h2 class="font-bold text-slate-900 text-base" data-i18n="secAssignments">التكليفات</h2>
+            </div>
+            <div class="p-5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">1</span>
+                <input id="assignment-1" type="text" placeholder="التكليف أو المتابعة المطلوبة 1..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">2</span>
+                <input id="assignment-2" type="text" placeholder="التكليف أو المتابعة المطلوبة 2..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0 ltr-nums">3</span>
+                <input id="assignment-3" type="text" placeholder="التكليف أو المتابعة المطلوبة 3..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 7: Signatures & Approvals -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center text-xs font-bold">7</div>
+            <h2 class="font-bold text-slate-900 text-base" data-i18n="secApprovals">التوقيعات والاعتماد</h2>
+          </div>
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="sig-rep" class="block text-sm font-semibold text-slate-700 mb-1.5" data-i18n="lblSigRep">توقيع مسؤول التسويق</label>
+              <input id="sig-rep" type="text" placeholder="الاسم / التوقيع" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label for="reviewer-name" class="block text-sm font-semibold text-slate-700 mb-1.5" data-i18n="lblReviewer">مراجعة محاسب</label>
+              <input id="reviewer-name" type="text" value="إبراهيم حسني يونس" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label for="approver-name" class="block text-sm font-semibold text-slate-700 mb-1.5" data-i18n="lblApprover">يُعتمد (اسم المعتمد)</label>
+              <input id="approver-name" type="text" placeholder="المدير المعتمد" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label for="approval-status" class="block text-sm font-semibold text-slate-700 mb-1.5" data-i18n="lblStatus">حالة الاعتماد</label>
+              <select id="approval-status" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+                <option value="قيد المراجعة">قيد المراجعة</option>
+                <option value="تمت المراجعة">تمت المراجعة</option>
+                <option value="معتمد">معتمد</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="sticky bottom-3 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" id="btn-reset-form" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span data-i18n="btnReset">تفريغ النموذج</span>
+          </button>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <button type="button" id="btn-preview-current" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span data-i18n="btnPreviewPrint">معاينة / طباعة النموذج</span>
+            </button>
+            <button type="submit" id="btn-save-visit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold transition shadow-md">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span id="btn-save-label" data-i18n="btnSave">حفظ وإضافة لجدول الإكسيل</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== TAB 2: EXCEL TRACKER TABLE ==================== -->
+    <section id="view-tracker" class="hidden space-y-5">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="tracker-kpis">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500" data-i18n="kpiReports">إجمالي تقارير الزيارة</span>
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center"><i data-lucide="clipboard-list" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-reports-val" class="ltr-nums text-2xl font-extrabold text-slate-900 mt-2">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500" data-i18n="kpiClients">إجمالي العملاء المُزارين</span>
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center"><i data-lucide="building-2" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-clients-val" class="ltr-nums text-2xl font-extrabold text-slate-900 mt-2">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500" data-i18n="kpiPotential">العملاء المحتملين</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-potential-val" class="ltr-nums text-2xl font-extrabold text-amber-700 mt-2">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500" data-i18n="kpiApproved">التقارير المعتمدة</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center"><i data-lucide="badge-check" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-approved-val" class="ltr-nums text-2xl font-extrabold text-emerald-700 mt-2">0</p>
+        </div>
+      </div>
+
+      <!-- Toolbar & Filters -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="relative flex-1 min-w-[220px]">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3 pointer-events-none" id="search-icon"></i>
+            <input id="tracker-search" type="text" placeholder="ابحث باسم الشركة، الكود، مسؤول التسويق، الهاتف..."
+              class="w-full rounded-xl border border-slate-300 pr-9 pl-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- View Mode Toggle -->
+            <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+              <button type="button" id="mode-flat" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition" data-i18n="modeFlat">صف لكل عميل (Excel)</button>
+              <button type="button" id="mode-report" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition" data-i18n="modeReport">صف لكل تقرير</button>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span data-i18n="importExcel">استيراد Excel/CSV</span>
+              <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+
+            <button type="button" id="btn-export-csv" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>CSV</span>
+            </button>
+
+            <button type="button" id="btn-export-xlsx" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span data-i18n="exportExcel">تصدير Excel (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+          <select id="filter-sector" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">كل القطاعات السوقية</option>
+          </select>
+          <select id="filter-type" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">كل أنواع الزيارات</option>
+          </select>
+          <select id="filter-gov" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">كل المحافظات</option>
+          </select>
+          <select id="filter-client-status" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">حالي + محتمل</option>
+            <option value="potential">عميل محتمل فقط</option>
+            <option value="existing">عميل حالي فقط</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Excel Grid Container -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-xs border-collapse excel-grid whitespace-nowrap">
+            <thead class="table-sticky-header text-slate-700 font-bold border-b border-slate-200" id="tracker-thead">
+              <!-- Populated by JS -->
+            </thead>
+            <tbody id="tracker-tbody" class="divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div id="tracker-empty" class="hidden py-14 px-6 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="inbox" class="w-6 h-6"></i>
+          </div>
+          <p class="font-bold text-slate-700 text-sm" data-i18n="emptyTitle">لا توجد زيارات مطابقة للبحث أو السجل فارغ</p>
+          <p class="text-xs text-slate-500 mt-1" data-i18n="emptyDesc">أضف زيارة جديدة من نموذج «إدخال زيارة جديدة» أو قم باستيراد ملف إكسيل سابق.</p>
+          <div class="mt-4 flex items-center justify-center gap-2">
+            <button type="button" id="btn-empty-add" class="px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-semibold hover:bg-blue-800 transition" data-i18n="emptyAddBtn">إضافة أول زيارة</button>
+            <button type="button" id="btn-empty-sample" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition" data-i18n="loadSampleBtn">تحميل مثالين</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+        <span id="tracker-row-summary">عرض 0 صف</span>
+        <button type="button" id="btn-clear-all-footer" class="text-rose-600 hover:text-rose-700 font-semibold hover:underline transition" data-i18n="clearAllBtn">مسح جميع السجلات</button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ANALYTICS DASHBOARD ==================== -->
+    <section id="view-dashboard" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-3" data-i18n="chartSector">الزيارات حسب القطاع السوّقي</h3>
+          <div class="relative h-72"><canvas id="chart-sector"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-3" data-i18n="chartType">الزيارات حسب نوع الزيارة</h3>
+          <div class="relative h-72"><canvas id="chart-type"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-3" data-i18n="chartGov">توزيع العملاء حسب المحافظة</h3>
+          <div class="relative h-72"><canvas id="chart-gov"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-3" data-i18n="chartRep">عدد التقارير لكل مسؤول تسويق</h3>
+          <div class="relative h-72"><canvas id="chart-rep"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== PRINTABLE REPORT MODAL ==================== -->
+  <div id="print-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto">
+      <div class="sticky top-0 bg-slate-50 border-b border-slate-200 px-5 py-3 flex items-center justify-between gap-2 no-print z-10">
+        <span class="font-bold text-slate-800 text-sm" data-i18n="printPreviewTitle">معاينة نموذج تقرير الزيارة للطباعة</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-do-print" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span data-i18n="printBtn">طباعة / PDF</span>
+          </button>
+          <button type="button" id="btn-close-print" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="print-modal-sheet" class="p-6 sm:p-8 bg-white text-slate-900" dir="rtl">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM DELETE MODAL ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="font-bold text-slate-900 text-base">تأكيد الحذف</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">هل أنت متأكد من تنفيذ هذا الإجراء؟ لا يمكن التراجع بعد الحذف.</p>
+        </div>
+      </div>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">إلغاء</button>
+        <button type="button" id="confirm-ok" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'shouman_visit_reports_v1';
+      const BANNER_KEY = 'shouman_banner_dismissed_v1';
+
+      const SECTORS = ['فاكيوم', 'مجمدات', 'مواد غذائية', 'ألبان', 'منظفات', 'أسمدة', 'متنوع'];
+      const VISIT_TYPES = ['تسويقية', 'تسويقية دورية', 'دورية', 'معرض', 'شكوى'];
+      const GOVERNORATES = [
+        'الدقهلية', 'القاهرة', 'الجيزة', 'الإسكندرية', 'الشرقية', 'الغربية', 'المنوفية',
+        'القليوبية', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'البحيرة',
+        'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان',
+        'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'
+      ];
+
+      const I18N = {
+        ar: {
+          appSubtitle: 'تقرير الزيارة — متتبع المأموريات والعملاء',
+          tabForm: 'إدخال زيارة جديدة',
+          tabTracker: 'جدول الإكسيل (السجل)',
+          tabDashboard: 'الإحصائيات',
+          tabFormShort: 'زيارة جديدة',
+          tabTrackerShort: 'السجل',
+          tabDashboardShort: 'تحليل',
+          exportExcel: 'تصدير Excel',
+          importExcel: 'استيراد Excel/CSV',
+          sampleBannerText: 'يحتوي السجل حالياً على مثالين توضيحيين لتجربة الجدول والإحصائيات. يمكنك تعديلهما أو مسحهما لبدء إدخال زياراتك الفعلية.',
+          clearSample: 'مسح البيانات التجريبية',
+          secRep: 'بيانات مسؤول التسويق',
+          requiredHint: '* حقول مطلوبة',
+          lblRepName: 'مسؤول التسويق',
+          lblVisitDate: 'تاريخ الزيارة',
+          secClients: 'بيانات العميل (حتى 4 عملاء لكل تقرير)',
+          clientNote: 'ملحوظة: في حالة أن العميل محتمل يتم الإشارة إلى ذلك بجانب الجزء الخاص بالكود في بيانات العميل (استخدم خيار «عميل محتمل»).',
+          secSector: 'القطاع السوّقي',
+          multiSelectHint: 'يمكنك اختيار أكثر من قطاع عند الحاجة.',
+          secVisitType: 'نوع الزيارة',
+          visitTypeHint: 'اختر نوع الزيارة (يمكن تحديد أكثر من خيار).',
+          secItinerary: 'تقرير خط سير المأمورية',
+          secAssignments: 'التكليفات',
+          secApprovals: 'التوقيعات والاعتماد',
+          lblSigRep: 'توقيع مسؤول التسويق',
+          lblReviewer: 'مراجعة محاسب',
+          lblApprover: 'يُعتمد (اسم المعتمد)',
+          lblStatus: 'حالة الاعتماد',
+          btnReset: 'تفريغ النموذج',
+          btnPreviewPrint: 'معاينة / طباعة النموذج',
+          btnSave: 'حفظ وإضافة لجدول الإكسيل',
+          btnUpdate: 'تحديث التقرير في السجل',
+          cancelEdit: 'إلغاء التعديل',
+          kpiReports: 'إجمالي تقارير الزيارة',
+          kpiClients: 'إجمالي العملاء المُزارين',
+          kpiPotential: 'العملاء المحتملين',
+          kpiApproved: 'التقارير المعتمدة',
+          modeFlat: 'صف لكل عميل (Excel)',
+          modeReport: 'صف لكل تقرير',
+          emptyTitle: 'لا توجد زيارات مطابقة للبحث أو السجل فارغ',
+          emptyDesc: 'أضف زيارة جديدة من نموذج «إدخال زيارة جديدة» أو قم باستيراد ملف إكسيل سابق.',
+          emptyAddBtn: 'إضافة أول زيارة',
+          loadSampleBtn: 'تحميل مثالين',
+          clearAllBtn: 'مسح جميع السجلات',
+          chartSector: 'الزيارات حسب القطاع السوّقي',
+          chartType: 'الزيارات حسب نوع الزيارة',
+          chartGov: 'توزيع العملاء حسب المحافظة',
+          chartRep: 'عدد التقارير لكل مسؤول تسويق',
+          printPreviewTitle: 'معاينة نموذج تقرير الزيارة للطباعة',
+          printBtn: 'طباعة / PDF'
+        },
+        en: {
+          appSubtitle: 'Visit Report — Field Mission & Client Tracker',
+          tabForm: 'New Visit Entry',
+          tabTracker: 'Excel Tracker (Log)',
+          tabDashboard: 'Analytics',
+          tabFormShort: 'New Visit',
+          tabTrackerShort: 'Tracker',
+          tabDashboardShort: 'Charts',
+          exportExcel: 'Export Excel',
+          importExcel: 'Import Excel/CSV',
+          sampleBannerText: 'Two sample records are pre-loaded so you can test the Excel tracker and charts. Edit or clear them to start entering real visits.',
+          clearSample: 'Clear Sample Data',
+          secRep: 'Marketing Representative Details',
+          requiredHint: '* Required fields',
+          lblRepName: 'Marketing Representative',
+          lblVisitDate: 'Visit Date',
+          secClients: 'Client Details (up to 4 clients per report)',
+          clientNote: 'Note: If the client is a prospective/potential client, mark the Potential Client checkbox next to the Client Code.',
+          secSector: 'Market Sector',
+          multiSelectHint: 'You can select more than one sector if applicable.',
+          secVisitType: 'Visit Type',
+          visitTypeHint: 'Select one or more visit types.',
+          secItinerary: 'Mission Itinerary Report',
+          secAssignments: 'Assignments / Follow-up Tasks',
+          secApprovals: 'Signatures & Approvals',
+          lblSigRep: 'Marketing Rep Signature',
+          lblReviewer: 'Reviewed by Accountant',
+          lblApprover: 'Approved By',
+          lblStatus: 'Approval Status',
+          btnReset: 'Clear Form',
+          btnPreviewPrint: 'Preview / Print Form',
+          btnSave: 'Save & Add to Excel Tracker',
+          btnUpdate: 'Update Report in Tracker',
+          cancelEdit: 'Cancel Edit',
+          kpiReports: 'Total Visit Reports',
+          kpiClients: 'Total Clients Visited',
+          kpiPotential: 'Potential Clients',
+          kpiApproved: 'Approved Reports',
+          modeFlat: 'Row per Client (Excel)',
+          modeReport: 'Row per Report',
+          emptyTitle: 'No matching visits or tracker is empty',
+          emptyDesc: 'Add a new visit from the New Visit Entry tab or import an existing Excel/CSV file.',
+          emptyAddBtn: 'Add First Visit',
+          loadSampleBtn: 'Load 2 Samples',
+          clearAllBtn: 'Clear All Records',
+          chartSector: 'Visits by Market Sector',
+          chartType: 'Visits by Visit Type',
+          chartGov: 'Clients by Governorate',
+          chartRep: 'Reports by Marketing Rep',
+          printPreviewTitle: 'Printable Visit Report Preview',
+          printBtn: 'Print / PDF'
+        }
+      };
+
+      const EMPTY_CLIENT = () => ({
+        code: '',
+        hasLC: true,
+        isPotential: false,
+        companyName: '',
+        tradeName: '',
+        address: '',
+        governorate: '',
+        manufacturingField: '',
+        contactPerson: '',
+        jobTitle: '',
+        phone: ''
+      });
+
+      function createSampleData() {
+        return [
+          {
+            id: 'VR-2026-001',
+            isSample: true,
+            repName: 'أحمد محمد',
+            visitDate: '2026-12-15',
+            clients: [
+              {
+                code: '1042',
+                hasLC: true,
+                isPotential: false,
+                companyName: 'شركة الدلتا للصناعات الغذائية',
+                tradeName: 'دلتا فودز',
+                address: 'المنطقة الصناعية - جمصة',
+                governorate: 'الدقهلية',
+                manufacturingField: 'تعبئة وتغليف مواد غذائية',
+                contactPerson: 'م. طارق السيد',
+                jobTitle: 'مدير المشتريات',
+                phone: '01001234567'
+              },
+              {
+                code: '2085',
+                hasLC: false,
+                isPotential: true,
+                companyName: 'مصنع النيل للألبان الحديثة',
+                tradeName: 'نيل ديري',
+                address: 'مدينة المنصورة الجديدة',
+                governorate: 'الدقهلية',
+                manufacturingField: 'منتجات ألبان وأجبان',
+                contactPerson: 'أ. محمود حسن',
+                jobTitle: 'مدير التشغيل',
+                phone: '01229876543'
+              }
+            ],
+            sectors: ['مواد غذائية', 'ألبان'],
+            visitTypes: ['تسويقية دورية'],
+            itinerary: [
+              'التوجه إلى المنطقة الصناعية بجمصة وزيارة دلتا فودز لمتابعة طلبية ديسمبر',
+              'زيارة ميدانية لمصنع النيل للألبان للتعريف بعبوات الفاكيوم',
+              'العودة إلى فرع المنصورة وإعداد تقرير العينات'
+            ],
+            assignments: [
+              'إرسال عرض سعر محدث لشركة دلتا فودز خلال 48 ساعة',
+              'تسليم عينات فاكيوم لمصنع النيل للألبان الأسبوع القادم',
+              'تحديث كود العميل المحتمل بعد استلام السجل التجاري'
+            ],
+            sigRep: 'أحمد محمد',
+            reviewer: 'إبراهيم حسني يونس',
+            approver: 'قطاع التسويق',
+            status: 'معتمد'
+          },
+          {
+            id: 'VR-2026-002',
+            isSample: true,
+            repName: 'سارة علي',
+            visitDate: '2026-12-17',
+            clients: [
+              {
+                code: '3011',
+                hasLC: true,
+                isPotential: false,
+                companyName: 'الشركة المصرية للمنظفات والكيماويات',
+                tradeName: 'إيجي كلين',
+                address: 'المنطقة الصناعية الثالثة - العاشر من رمضان',
+                governorate: 'الشرقية',
+                manufacturingField: 'منظفات صناعية ومنزلية',
+                contactPerson: 'أ. كريم فؤاد',
+                jobTitle: 'رئيس قسم التوريدات',
+                phone: '01114567890'
+              }
+            ],
+            sectors: ['منظفات'],
+            visitTypes: ['تسويقية', 'شكوى'],
+            itinerary: [
+              'زيارة مصنع إيجي كلين بالعاشر من رمضان لفحص ملاحظات الدفعة الأخيرة',
+              'مقابلة مدير الجودة ومراجعة مواصفات التغليف',
+              ''
+            ],
+            assignments: [
+              'إرسال تقرير الجودة لقسم الإنتاج بالمنصورة',
+              'متابعة رد العميل على البديل الفني المقترح',
+              ''
+            ],
+            sigRep: 'سارة علي',
+            reviewer: 'إبراهيم حسني يونس',
+            approver: '',
+            status: 'قيد المراجعة'
+          }
+        ];
+      }
+
+      // App State
+      let state = {
+        lang: 'ar',
+        activeTab: 'form',
+        trackerMode: 'flat', // 'flat' | 'report'
+        activeClientSlot: 0,
+        editingReportId: null,
+        formClients: [EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT()],
+        formSectors: [],
+        formVisitTypes: [],
+        reports: [],
+        bannerDismissed: false
+      };
+
+      let charts = { sector: null, type: null, gov: null, rep: null };
+      let confirmCallback = null;
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              state.reports = parsed;
+            }
+          } else {
+            state.reports = createSampleData();
+            saveReports();
+          }
+          state.bannerDismissed = localStorage.getItem(BANNER_KEY) === '1';
+        } catch (e) {
+          state.reports = createSampleData();
+        }
+      }
+
+      function saveReports() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.reports));
+        } catch (e) {
+          // ignore storage quota errors inside sandboxed iframes
+        }
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const styles = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+            ? 'bg-slate-800 text-white'
+            : 'bg-emerald-600 text-white';
+        el.className = `pointer-events-auto rounded-xl px-4 py-3 text-sm font-semibold shadow-lg flex items-center gap-2 transition-all duration-300 ${styles}`;
+        el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        lucide.createIcons();
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function isClientPopulated(c) {
+        return Boolean(
+          (c.companyName && c.companyName.trim()) ||
+          (c.tradeName && c.tradeName.trim()) ||
+          (c.code && c.code.trim()) ||
+          (c.contactPerson && c.contactPerson.trim()) ||
+          (c.phone && c.phone.trim())
+        );
+      }
+
+      function formatClientCode(c) {
+        const parts = [];
+        if (c.hasLC) parts.push('LC');
+        if (c.code && c.code.trim()) parts.push(c.code.trim());
+        const base = parts.join(' ').trim();
+        if (c.isPotential) {
+          return base ? `${base} (عميل محتمل)` : 'عميل محتمل';
+        }
+        return base || '—';
+      }
+
+      // ==================== LANGUAGE & TABS ====================
+      function applyLanguage() {
+        const dict = I18N[state.lang];
+        document.documentElement.lang = state.lang;
+        document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+        document.getElementById('lang-toggle-label').textContent = state.lang === 'ar' ? 'EN' : 'ع';
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key]) el.textContent = dict[key];
+        });
+
+        const searchInput = document.getElementById('tracker-search');
+        const searchIcon = document.getElementById('search-icon');
+        if (state.lang === 'ar') {
+          searchInput.placeholder = 'ابحث باسم الشركة، الكود، مسؤول التسويق، الهاتف...';
+          searchInput.classList.add('pr-9', 'pl-3');
+          searchInput.classList.remove('pl-9', 'pr-3');
+          searchIcon.classList.add('right-3');
+          searchIcon.classList.remove('left-3');
+        } else {
+          searchInput.placeholder = 'Search company, code, rep, phone...';
+          searchInput.classList.add('pl-9', 'pr-3');
+          searchInput.classList.remove('pr-9', 'pl-3');
+          searchIcon.classList.add('left-3');
+          searchIcon.classList.remove('right-3');
+        }
+
+        document.getElementById('btn-save-label').textContent = state.editingReportId ? dict.btnUpdate : dict.btnSave;
+        renderClientSlotTabs();
+        renderClientCard();
+        renderSectorChips();
+        renderVisitTypeChips();
+        renderTracker();
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['form', 'tracker', 'dashboard'].forEach(t => {
+          document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.getAttribute('data-tab') === tab;
+          btn.className = `tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap ${
+            active ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+          }`;
+        });
+        document.querySelectorAll('.tab-btn-mobile').forEach(btn => {
+          const active = btn.getAttribute('data-tab') === tab;
+          btn.className = `tab-btn-mobile flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+            active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+          }`;
+        });
+
+        if (tab === 'tracker') {
+          renderTracker();
+        } else if (tab === 'dashboard') {
+          renderCharts();
+        }
+        lucide.createIcons();
+      }
+
+      // ==================== FORM RENDERING ====================
+      function renderRepsDatalist() {
+        const names = [...new Set(state.reports.map(r => r.repName).filter(Boolean))];
+        document.getElementById('reps-datalist').innerHTML = names.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+      }
+
+      function renderClientSlotTabs() {
+        const container = document.getElementById('client-slot-tabs');
+        const labelPrefix = state.lang === 'ar' ? 'العميل' : 'Client';
+        container.innerHTML = [0, 1, 2, 3].map(idx => {
+          const c = state.formClients[idx];
+          const filled = isClientPopulated(c);
+          const active = state.activeClientSlot === idx;
+          return `
+            <button type="button" data-client-slot="${idx}"
+              class="client-slot-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 ${
+                active
+                  ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                  : filled
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+              }">
+              <span>${labelPrefix} ${idx + 1}</span>
+              ${filled ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.client-slot-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            saveCurrentClientInputsToState();
+            state.activeClientSlot = Number(btn.getAttribute('data-client-slot'));
+            renderClientSlotTabs();
+            renderClientCard();
+          });
+        });
+      }
+
+      function saveCurrentClientInputsToState() {
+        const idx = state.activeClientSlot;
+        const card = document.getElementById('active-client-fields');
+        if (!card) return;
+        const c = state.formClients[idx];
+        c.code = document.getElementById('cf-code')?.value ?? '';
+        c.hasLC = document.getElementById('cf-lc')?.checked ?? true;
+        c.isPotential = document.getElementById('cf-potential')?.checked ?? false;
+        c.companyName = document.getElementById('cf-company')?.value ?? '';
+        c.tradeName = document.getElementById('cf-trade')?.value ?? '';
+        c.address = document.getElementById('cf-address')?.value ?? '';
+        c.governorate = document.getElementById('cf-gov')?.value ?? '';
+        c.manufacturingField = document.getElementById('cf-mfg')?.value ?? '';
+        c.contactPerson = document.getElementById('cf-contact')?.value ?? '';
+        c.jobTitle = document.getElementById('cf-job')?.value ?? '';
+        c.phone = document.getElementById('cf-phone')?.value ?? '';
+      }
+
+      function renderClientCard() {
+        const idx = state.activeClientSlot;
+        const c = state.formClients[idx];
+        const isAr = state.lang === 'ar';
+        const container = document.getElementById('client-cards-container');
+
+        const govOptions = GOVERNORATES.map(g => `<option value="${escapeHtml(g)}" ${c.governorate === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('');
+
+        container.innerHTML = `
+          <div id="active-client-fields" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-bold text-xs border border-blue-200">
+                  ${isAr ? `العميل ${idx + 1} من 4` : `Client ${idx + 1} of 4`}
+                </span>
+                ${idx === 0 ? `<span class="text-xs text-rose-600 font-semibold">${isAr ? '(مطلوب عميل واحد على الأقل)' : '(At least 1 client required)'}</span>` : ''}
+              </div>
+              <button type="button" id="btn-clear-slot" class="text-xs text-slate-500 hover:text-rose-600 font-semibold inline-flex items-center gap-1 transition">
+                <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                ${isAr ? 'مسح بيانات هذا العميل' : 'Clear this client'}
+              </button>
+            </div>
+
+            <!-- Code Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+              <div class="sm:col-span-5">
+                <label for="cf-code" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'كود العميل' : 'Client Code'}</label>
+                <div class="flex items-center gap-2">
+                  <label class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border ${c.hasLC ? 'bg-blue-900 text-white border-blue-900' : 'bg-slate-50 text-slate-700 border-slate-300'} text-xs font-extrabold cursor-pointer select-none transition">
+                    <input id="cf-lc" type="checkbox" ${c.hasLC ? 'checked' : ''} class="sr-only" />
+                    <span class="ltr-nums">LC</span>
+                  </label>
+                  <input id="cf-code" type="text" value="${escapeHtml(c.code)}" placeholder="1042"
+                    class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm ltr-nums focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                </div>
+              </div>
+              <div class="sm:col-span-7">
+                <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border cursor-pointer select-none transition w-full sm:w-auto ${
+                  c.isPotential ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }">
+                  <input id="cf-potential" type="checkbox" ${c.isPotential ? 'checked' : ''} class="w-4 h-4 accent-amber-600 rounded" />
+                  <span class="text-sm font-bold">${isAr ? 'عميل محتمل (Prospective / Lead)' : 'Potential Client (Lead)'}</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Main Client Fields -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label for="cf-company" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'اسم الشركة – العميل' : 'Company / Client Name'} ${idx === 0 ? '<span class="text-rose-500">*</span>' : ''}</label>
+                <input id="cf-company" type="text" value="${escapeHtml(c.companyName)}" placeholder="${isAr ? 'اسم الشركة القانوني' : 'Company name'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label for="cf-trade" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'الاسم التجاري' : 'Trade Name'}</label>
+                <input id="cf-trade" type="text" value="${escapeHtml(c.tradeName)}" placeholder="${isAr ? 'العلامة التجارية' : 'Brand / Trade name'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label for="cf-mfg" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'مجال التصنيع' : 'Manufacturing Field'}</label>
+                <input id="cf-mfg" type="text" value="${escapeHtml(c.manufacturingField)}" placeholder="${isAr ? 'مثال: تعبئة وتغليف مواد غذائية' : 'e.g. Food Packaging'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="md:col-span-2">
+                <label for="cf-address" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'العنوان' : 'Address'}</label>
+                <input id="cf-address" type="text" value="${escapeHtml(c.address)}" placeholder="${isAr ? 'المنطقة الصناعية / الشارع / المدينة' : 'Industrial zone / Street / City'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label for="cf-gov" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'المحافظة' : 'Governorate'}</label>
+                <select id="cf-gov" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+                  <option value="">${isAr ? '-- اختر المحافظة --' : '-- Select Governorate --'}</option>
+                  ${govOptions}
+                </select>
+              </div>
+              <div>
+                <label for="cf-contact" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'جهة التواصل لدى العميل' : 'Contact Person'}</label>
+                <input id="cf-contact" type="text" value="${escapeHtml(c.contactPerson)}" placeholder="${isAr ? 'اسم مسؤول التواصل' : 'Full name'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label for="cf-job" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'المسمى الوظيفي لجهة التواصل' : 'Contact Job Title'}</label>
+                <input id="cf-job" type="text" value="${escapeHtml(c.jobTitle)}" placeholder="${isAr ? 'مثال: مدير المشتريات' : 'e.g. Purchasing Manager'}"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label for="cf-phone" class="block text-sm font-semibold text-slate-700 mb-1.5">${isAr ? 'رقم هاتف جهة التواصل' : 'Contact Phone'}</label>
+                <input id="cf-phone" type="tel" value="${escapeHtml(c.phone)}" placeholder="010xxxxxxxx"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm ltr-nums focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Sync LC & Potential checkbox styling immediately
+        document.getElementById('cf-lc').addEventListener('change', () => {
+          saveCurrentClientInputsToState();
+          renderClientCard();
+        });
+        document.getElementById('cf-potential').addEventListener('change', () => {
+          saveCurrentClientInputsToState();
+          renderClientCard();
+        });
+        document.getElementById('btn-clear-slot').addEventListener('click', () => {
+          state.formClients[idx] = EMPTY_CLIENT();
+          renderClientSlotTabs();
+          renderClientCard();
+        });
+        document.querySelectorAll('#active-client-fields input, #active-client-fields select').forEach(el => {
+          el.addEventListener('input', () => {
+            saveCurrentClientInputsToState();
+            renderClientSlotTabsStatusOnly();
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      function renderClientSlotTabsStatusOnly() {
+        document.querySelectorAll('.client-slot-btn').forEach(btn => {
+          const idx = Number(btn.getAttribute('data-client-slot'));
+          if (idx === state.activeClientSlot) return;
+          const filled = isClientPopulated(state.formClients[idx]);
+          btn.classList.toggle('bg-emerald-50', filled);
+          btn.classList.toggle('text-emerald-800', filled);
+          btn.classList.toggle('border-emerald-300', filled);
+        });
+      }
+
+      function renderSectorChips() {
+        const container = document.getElementById('sector-chips');
+        container.innerHTML = SECTORS.map(s => {
+          const active = state.formSectors.includes(s);
+          return `
+            <button type="button" data-sector="${escapeHtml(s)}"
+              class="px-4 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-2 ${
+                active ? 'chip-active' : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+              }">
+              <span class="w-4 h-4 rounded border flex items-center justify-center ${active ? 'border-white/60 bg-white/20' : 'border-slate-400 bg-white'}">
+                ${active ? '<svg class="w-3 h-3" viewBox="0 0 12 12" fill="none"><path d="M2.5 6L5 8.5L9.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+              </span>
+              <span>${escapeHtml(s)}</span>
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-sector');
+            if (state.formSectors.includes(val)) {
+              state.formSectors = state.formSectors.filter(x => x !== val);
+            } else {
+              state.formSectors.push(val);
+            }
+            renderSectorChips();
+          });
+        });
+      }
+
+      function renderVisitTypeChips() {
+        const container = document.getElementById('visit-type-chips');
+        container.innerHTML = VISIT_TYPES.map(t => {
+          const active = state.formVisitTypes.includes(t);
+          return `
+            <button type="button" data-vtype="${escapeHtml(t)}"
+              class="px-4 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-2 ${
+                active ? 'chip-active' : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+              }">
+              <span class="w-4 h-4 rounded border flex items-center justify-center ${active ? 'border-white/60 bg-white/20' : 'border-slate-400 bg-white'}">
+                ${active ? '<svg class="w-3 h-3" viewBox="0 0 12 12" fill="none"><path d="M2.5 6L5 8.5L9.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+              </span>
+              <span>${escapeHtml(t)}</span>
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-vtype');
+            if (state.formVisitTypes.includes(val)) {
+              state.formVisitTypes = state.formVisitTypes.filter(x => x !== val);
+            } else {
+              state.formVisitTypes.push(val);
+            }
+            renderVisitTypeChips();
+          });
+        });
+      }
+
+      function readFormData() {
+        saveCurrentClientInputsToState();
+        const clients = state.formClients.filter(isClientPopulated).map(c => ({ ...c }));
+        return {
+          repName: document.getElementById('rep-name').value.trim(),
+          visitDate: document.getElementById('visit-date').value,
+          clients,
+          sectors: [...state.formSectors],
+          visitTypes: [...state.formVisitTypes],
+          itinerary: [
+            document.getElementById('itinerary-1').value.trim(),
+            document.getElementById('itinerary-2').value.trim(),
+            document.getElementById('itinerary-3').value.trim()
+          ],
+          assignments: [
+            document.getElementById('assignment-1').value.trim(),
+            document.getElementById('assignment-2').value.trim(),
+            document.getElementById('assignment-3').value.trim()
+          ],
+          sigRep: document.getElementById('sig-rep').value.trim(),
+          reviewer: document.getElementById('reviewer-name').value.trim() || 'إبراهيم حسني يونس',
+          approver: document.getElementById('approver-name').value.trim(),
+          status: document.getElementById('approval-status').value
+        };
+      }
+
+      function resetForm() {
+        state.editingReportId = null;
+        state.activeClientSlot = 0;
+        state.formClients = [EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT()];
+        state.formSectors = [];
+        state.formVisitTypes = [];
+
+        document.getElementById('visit-form').reset();
+        document.getElementById('visit-date').value = todayISO();
+        document.getElementById('reviewer-name').value = 'إبراهيم حسني يونس';
+        document.getElementById('approval-status').value = 'قيد المراجعة';
+        document.getElementById('edit-mode-bar').classList.add('hidden');
+        document.getElementById('btn-save-label').textContent = I18N[state.lang].btnSave;
+
+        renderClientSlotTabs();
+        renderClientCard();
+        renderSectorChips();
+        renderVisitTypeChips();
+      }
+
+      function generateNextId() {
+        const year = new Date().getFullYear();
+        let maxNum = 0;
+        state.reports.forEach(r => {
+          const m = String(r.id || '').match(/(\d+)$/);
+          if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+        });
+        return `VR-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+      }
+
+      function loadReportIntoForm(reportId) {
+        const rep = state.reports.find(r => r.id === reportId);
+        if (!rep) return;
+
+        state.editingReportId = rep.id;
+        state.activeClientSlot = 0;
+        state.formClients = [EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT(), EMPTY_CLIENT()];
+        rep.clients.slice(0, 4).forEach((c, i) => {
+          state.formClients[i] = { ...EMPTY_CLIENT(), ...c };
+        });
+        state.formSectors = [...(rep.sectors || [])];
+        state.formVisitTypes = [...(rep.visitTypes || [])];
+
+        document.getElementById('rep-name').value = rep.repName || '';
+        document.getElementById('visit-date').value = rep.visitDate || todayISO();
+        document.getElementById('itinerary-1').value = rep.itinerary?.[0] || '';
+        document.getElementById('itinerary-2').value = rep.itinerary?.[1] || '';
+        document.getElementById('itinerary-3').value = rep.itinerary?.[2] || '';
+        document.getElementById('assignment-1').value = rep.assignments?.[0] || '';
+        document.getElementById('assignment-2').value = rep.assignments?.[1] || '';
+        document.getElementById('assignment-3').value = rep.assignments?.[2] || '';
+        document.getElementById('sig-rep').value = rep.sigRep || '';
+        document.getElementById('reviewer-name').value = rep.reviewer || 'إبراهيم حسني يونس';
+        document.getElementById('approver-name').value = rep.approver || '';
+        document.getElementById('approval-status').value = rep.status || 'قيد المراجعة';
+
+        document.getElementById('edit-mode-bar').classList.remove('hidden');
+        document.getElementById('edit-mode-text').textContent = state.lang === 'ar'
+          ? `جاري تعديل تقرير الزيارة رقم: ${rep.id}`
+          : `Editing Visit Report: ${rep.id}`;
+        document.getElementById('btn-save-label').textContent = I18N[state.lang].btnUpdate;
+
+        renderClientSlotTabs();
+        renderClientCard();
+        renderSectorChips();
+        renderVisitTypeChips();
+        switchTab('form');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==================== TRACKER TABLE ====================
+      function populateFilterDropdowns() {
+        const sectorSel = document.getElementById('filter-sector');
+        const typeSel = document.getElementById('filter-type');
+        const govSel = document.getElementById('filter-gov');
+
+        const curS = sectorSel.value;
+        const curT = typeSel.value;
+        const curG = govSel.value;
+
+        sectorSel.innerHTML = `<option value="">${state.lang === 'ar' ? 'كل القطاعات السوقية' : 'All Market Sectors'}</option>` +
+          SECTORS.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        typeSel.innerHTML = `<option value="">${state.lang === 'ar' ? 'كل أنواع الزيارات' : 'All Visit Types'}</option>` +
+          VISIT_TYPES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        const govs = [...new Set([...GOVERNORATES, ...state.reports.flatMap(r => r.clients.map(c => c.governorate).filter(Boolean))])];
+        govSel.innerHTML = `<option value="">${state.lang === 'ar' ? 'كل المحافظات' : 'All Governorates'}</option>` +
+          govs.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+
+        sectorSel.value = curS;
+        typeSel.value = curT;
+        govSel.value = curG;
+      }
+
+      function getFilteredFlatRows() {
+        const q = document.getElementById('tracker-search').value.trim().toLowerCase();
+        const fSector = document.getElementById('filter-sector').value;
+        const fType = document.getElementById('filter-type').value;
+        const fGov = document.getElementById('filter-gov').value;
+        const fStatus = document.getElementById('filter-client-status').value;
+
+        const rows = [];
+        state.reports.forEach(rep => {
+          if (fSector && !(rep.sectors || []).includes(fSector)) return;
+          if (fType && !(rep.visitTypes || []).includes(fType)) return;
+
+          const clientsList = (rep.clients && rep.clients.length) ? rep.clients : [EMPTY_CLIENT()];
+          clientsList.forEach((c, cIdx) => {
+            if (fGov && c.governorate !== fGov) return;
+            if (fStatus === 'potential' && !c.isPotential) return;
+            if (fStatus === 'existing' && c.isPotential) return;
+
+            if (q) {
+              const hay = [
+                rep.id, rep.repName, rep.visitDate, rep.status,
+                c.code, c.companyName, c.tradeName, c.address, c.governorate,
+                c.manufacturingField, c.contactPerson, c.jobTitle, c.phone,
+                (rep.sectors || []).join(' '), (rep.visitTypes || []).join(' '),
+                (rep.itinerary || []).join(' '), (rep.assignments || []).join(' ')
+              ].join(' ').toLowerCase();
+              if (!hay.includes(q)) return;
+            }
+            rows.push({ rep, client: c, clientIndex: cIdx });
+          });
+        });
+        return rows;
+      }
+
+      function getFilteredReports() {
+        const q = document.getElementById('tracker-search').value.trim().toLowerCase();
+        const fSector = document.getElementById('filter-sector').value;
+        const fType = document.getElementById('filter-type').value;
+        const fGov = document.getElementById('filter-gov').value;
+        const fStatus = document.getElementById('filter-client-status').value;
+
+        return state.reports.filter(rep => {
+          if (fSector && !(rep.sectors || []).includes(fSector)) return false;
+          if (fType && !(rep.visitTypes || []).includes(fType)) return false;
+          if (fGov && !rep.clients.some(c => c.governorate === fGov)) return false;
+          if (fStatus === 'potential' && !rep.clients.some(c => c.isPotential)) return false;
+          if (fStatus === 'existing' && !rep.clients.some(c => !c.isPotential)) return false;
+          if (q) {
+            const hay = [
+              rep.id, rep.repName, rep.visitDate, rep.status,
+              rep.clients.map(c => `${c.code} ${c.companyName} ${c.tradeName} ${c.phone} ${c.contactPerson}`).join(' '),
+              (rep.sectors || []).join(' '), (rep.visitTypes || []).join(' ')
+            ].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function statusBadgeHtml(status) {
+        if (status === 'معتمد') {
+          return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">معتمد</span>`;
+        }
+        if (status === 'تمت المراجعة') {
+          return `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[11px]">تمت المراجعة</span>`;
+        }
+        return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">قيد المراجعة</span>`;
+      }
+
+      function updateBadgesAndKPIs() {
+        const totalReports = state.reports.length;
+        const totalClients = state.reports.reduce((acc, r) => acc + (r.clients?.length || 0), 0);
+        const potentialClients = state.reports.reduce((acc, r) => acc + (r.clients?.filter(c => c.isPotential).length || 0), 0);
+        const approvedReports = state.reports.filter(r => r.status === 'معتمد').length;
+
+        document.getElementById('nav-count-badge').textContent = totalReports;
+        document.getElementById('mobile-count-badge').textContent = totalReports;
+        document.getElementById('kpi-reports-val').textContent = totalReports;
+        document.getElementById('kpi-clients-val').textContent = totalClients;
+        document.getElementById('kpi-potential-val').textContent = potentialClients;
+        document.getElementById('kpi-approved-val').textContent = approvedReports;
+
+        const hasSample = state.reports.some(r => r.isSample);
+        document.getElementById('sample-banner').classList.toggle('hidden', !hasSample || state.bannerDismissed);
+      }
+
+      function renderTracker() {
+        updateBadgesAndKPIs();
+        populateFilterDropdowns();
+        renderRepsDatalist();
+
+        const thead = document.getElementById('tracker-thead');
+        const tbody = document.getElementById('tracker-tbody');
+        const emptyEl = document.getElementById('tracker-empty');
+        const isAr = state.lang === 'ar';
+
+        document.getElementById('mode-flat').className = state.trackerMode === 'flat'
+          ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('mode-report').className = state.trackerMode === 'report'
+          ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+
+        if (state.trackerMode === 'flat') {
+          const rows = getFilteredFlatRows();
+          document.getElementById('tracker-row-summary').textContent = isAr ? `عرض ${rows.length} صف عميل` : `Showing ${rows.length} client rows`;
+
+          thead.innerHTML = `
+            <tr>
+              <th class="px-3 py-3 text-right border-b border-l"># التقرير</th>
+              <th class="px-3 py-3 text-right border-b border-l">تاريخ الزيارة</th>
+              <th class="px-3 py-3 text-right border-b border-l">مسؤول التسويق</th>
+              <th class="px-3 py-3 text-right border-b border-l">كود العميل</th>
+              <th class="px-3 py-3 text-right border-b border-l">الحالة</th>
+              <th class="px-3 py-3 text-right border-b border-l">اسم الشركة – العميل</th>
+              <th class="px-3 py-3 text-right border-b border-l">الاسم التجاري</th>
+              <th class="px-3 py-3 text-right border-b border-l">المحافظة</th>
+              <th class="px-3 py-3 text-right border-b border-l">مجال التصنيع</th>
+              <th class="px-3 py-3 text-right border-b border-l">جهة التواصل</th>
+              <th class="px-3 py-3 text-right border-b border-l">المسمى الوظيفي</th>
+              <th class="px-3 py-3 text-right border-b border-l">رقم الهاتف</th>
+              <th class="px-3 py-3 text-right border-b border-l">القطاع السوّقي</th>
+              <th class="px-3 py-3 text-right border-b border-l">نوع الزيارة</th>
+              <th class="px-3 py-3 text-right border-b border-l">الاعتماد</th>
+              <th class="px-3 py-3 text-center border-b">إجراءات</th>
+            </tr>
+          `;
+
+          if (rows.length === 0) {
+            tbody.innerHTML = '';
+            emptyEl.classList.remove('hidden');
+          } else {
+            emptyEl.classList.add('hidden');
+            tbody.innerHTML = rows.map(({ rep, client }) => `
+              <tr class="${rep.isSample ? 'bg-amber-50/20' : ''}">
+                <td class="px-3 py-2.5 border-l font-bold text-blue-900 ltr-nums">${escapeHtml(rep.id)}</td>
+                <td class="px-3 py-2.5 border-l ltr-nums text-slate-700">${escapeHtml(rep.visitDate)}</td>
+                <td class="px-3 py-2.5 border-l font-medium text-slate-800">${escapeHtml(rep.repName)}</td>
+                <td class="px-3 py-2.5 border-l ltr-nums font-semibold text-slate-700">${escapeHtml((client.hasLC ? 'LC ' : '') + (client.code || '—'))}</td>
+                <td class="px-3 py-2.5 border-l">
+                  ${client.isPotential
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">محتمل</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[11px]">حالي</span>'}
+                </td>
+                <td class="px-3 py-2.5 border-l font-bold text-slate-900">${escapeHtml(client.companyName || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml(client.tradeName || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml(client.governorate || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-600 max-w-[180px] truncate" title="${escapeHtml(client.manufacturingField)}">${escapeHtml(client.manufacturingField || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-800">${escapeHtml(client.contactPerson || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-600">${escapeHtml(client.jobTitle || '—')}</td>
+                <td class="px-3 py-2.5 border-l ltr-nums text-slate-700">${escapeHtml(client.phone || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml((rep.sectors || []).join('، ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml((rep.visitTypes || []).join('، ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l">${statusBadgeHtml(rep.status)}</td>
+                <td class="px-3 py-2.5 text-center">
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" data-action="print" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600" title="طباعة"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" data-action="edit" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-blue-100 text-blue-700" title="تعديل"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" data-action="delete" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600" title="حذف"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </td>
+              </tr>
+            `).join('');
+          }
+        } else {
+          const reps = getFilteredReports();
+          document.getElementById('tracker-row-summary').textContent = isAr ? `عرض ${reps.length} تقرير زيارة` : `Showing ${reps.length} visit reports`;
+
+          thead.innerHTML = `
+            <tr>
+              <th class="px-3 py-3 text-right border-b border-l"># التقرير</th>
+              <th class="px-3 py-3 text-right border-b border-l">تاريخ الزيارة</th>
+              <th class="px-3 py-3 text-right border-b border-l">مسؤول التسويق</th>
+              <th class="px-3 py-3 text-right border-b border-l">عدد العملاء</th>
+              <th class="px-3 py-3 text-right border-b border-l">أسماء الشركات</th>
+              <th class="px-3 py-3 text-right border-b border-l">القطاع السوّقي</th>
+              <th class="px-3 py-3 text-right border-b border-l">نوع الزيارة</th>
+              <th class="px-3 py-3 text-right border-b border-l">خط السير (ملخص)</th>
+              <th class="px-3 py-3 text-right border-b border-l">مراجعة محاسب</th>
+              <th class="px-3 py-3 text-right border-b border-l">حالة الاعتماد</th>
+              <th class="px-3 py-3 text-center border-b">إجراءات</th>
+            </tr>
+          `;
+
+          if (reps.length === 0) {
+            tbody.innerHTML = '';
+            emptyEl.classList.remove('hidden');
+          } else {
+            emptyEl.classList.add('hidden');
+            tbody.innerHTML = reps.map(rep => `
+              <tr class="${rep.isSample ? 'bg-amber-50/20' : ''}">
+                <td class="px-3 py-2.5 border-l font-bold text-blue-900 ltr-nums">${escapeHtml(rep.id)}</td>
+                <td class="px-3 py-2.5 border-l ltr-nums text-slate-700">${escapeHtml(rep.visitDate)}</td>
+                <td class="px-3 py-2.5 border-l font-medium text-slate-800">${escapeHtml(rep.repName)}</td>
+                <td class="px-3 py-2.5 border-l text-center font-bold ltr-nums">${rep.clients.length}</td>
+                <td class="px-3 py-2.5 border-l font-semibold text-slate-900 max-w-[240px] truncate">${escapeHtml(rep.clients.map(c => c.companyName || c.tradeName).filter(Boolean).join(' • ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml((rep.sectors || []).join('، ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml((rep.visitTypes || []).join('، ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-600 max-w-[240px] truncate">${escapeHtml((rep.itinerary || []).filter(Boolean).join(' | ') || '—')}</td>
+                <td class="px-3 py-2.5 border-l text-slate-700">${escapeHtml(rep.reviewer || '—')}</td>
+                <td class="px-3 py-2.5 border-l">${statusBadgeHtml(rep.status)}</td>
+                <td class="px-3 py-2.5 text-center">
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" data-action="print" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600" title="طباعة"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" data-action="edit" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-blue-100 text-blue-700" title="تعديل"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" data-action="delete" data-id="${escapeHtml(rep.id)}" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600" title="حذف"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </td>
+              </tr>
+            `).join('');
+          }
+        }
+
+        tbody.querySelectorAll('button[data-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-action');
+            const id = btn.getAttribute('data-id');
+            if (action === 'edit') {
+              loadReportIntoForm(id);
+            } else if (action === 'print') {
+              const rep = state.reports.find(r => r.id === id);
+              if (rep) openPrintPreview(rep);
+            } else if (action === 'delete') {
+              openConfirm(
+                state.lang === 'ar' ? 'حذف تقرير الزيارة' : 'Delete Visit Report',
+                state.lang === 'ar' ? `هل أنت متأكد من حذف التقرير رقم ${id} بالكامل؟` : `Are you sure you want to delete report ${id}?`,
+                () => {
+                  state.reports = state.reports.filter(r => r.id !== id);
+                  saveReports();
+                  renderTracker();
+                  if (state.activeTab === 'dashboard') renderCharts();
+                  showToast(state.lang === 'ar' ? 'تم حذف التقرير بنجاح' : 'Report deleted');
+                }
+              );
+            }
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      // ==================== PRINTABLE PAPER FORM ====================
+      function openPrintPreview(rep) {
+        const sheet = document.getElementById('print-modal-sheet');
+        const slots = [0, 1, 2, 3].map(i => rep.clients?.[i] || EMPTY_CLIENT());
+
+        const renderCheck = (label, checked) => `
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold">
+            <span class="inline-flex items-center justify-center w-4 h-4 border border-slate-800 text-[11px] leading-none">${checked ? '✓' : ''}</span>
+            <span>${escapeHtml(label)}</span>
+          </span>
+        `;
+
+        sheet.innerHTML = `
+          <div class="border-2 border-slate-900 p-4 space-y-3 text-slate-900" style="font-family: 'Cairo', sans-serif;">
+            <!-- Header -->
+            <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3">
+              <div class="text-left">
+                <div class="font-black text-xl tracking-wider">SHOUMAN</div>
+              </div>
+              <div class="text-center">
+                <h1 class="text-2xl font-extrabold">تقرير الزيارة</h1>
+                ${rep.id ? `<div class="text-[11px] font-semibold text-slate-600 ltr-nums">${escapeHtml(rep.id)}</div>` : ''}
+              </div>
+              <div class="text-right">
+                <div class="font-extrabold text-sm leading-tight">MARKETING</div>
+                <div class="font-bold text-xs text-slate-600">SECTOR</div>
+              </div>
+            </div>
+
+            <!-- Marketing Rep Info -->
+            <table class="w-full border-collapse border border-slate-800 text-xs">
+              <thead>
+                <tr><th colspan="2" class="bg-slate-200 border border-slate-800 py-1.5 text-center font-extrabold text-sm">بيانات مسؤول التسويق</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="border border-slate-800 px-3 py-1.5 font-bold bg-slate-50 w-44">مسؤول التسويق</td>
+                  <td class="border border-slate-800 px-3 py-1.5 font-semibold">${escapeHtml(rep.repName || '')}</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-3 py-1.5 font-bold bg-slate-50">تاريخ الزيارة</td>
+                  <td class="border border-slate-800 px-3 py-1.5 ltr-nums font-semibold">${escapeHtml(rep.visitDate || '')}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Clients Grid (Exact 4 columns like paper) -->
+            <table class="w-full border-collapse border border-slate-800 text-[11px] table-fixed">
+              <thead>
+                <tr class="bg-slate-200">
+                  <th class="border border-slate-800 py-1.5 px-2 font-bold w-[18%]">البيان المطلوب *</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-extrabold">العميل 1</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-extrabold">العميل 2</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-extrabold">العميل 3</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-extrabold">العميل 4</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">كود العميل</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5 text-center font-bold">${escapeHtml(c.code || c.isPotential ? formatClientCode(c) : 'LC')}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">اسم الشركة – العميل</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.companyName)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">الاسم التجاري</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.tradeName)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">العنوان</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.address)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">المحافظة</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.governorate)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">مجال التصنيع</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.manufacturingField)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">جهة التواصل لدى العميل</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.contactPerson)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">المسمى الوظيفي</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5">${escapeHtml(c.jobTitle)}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td class="border border-slate-800 px-2 py-1.5 font-bold bg-slate-50">رقم هاتف جهة التواصل</td>
+                  ${slots.map(c => `<td class="border border-slate-800 px-2 py-1.5 ltr-nums text-center">${escapeHtml(c.phone)}</td>`).join('')}
+                </tr>
+              </tbody>
+            </table>
+            <p class="text-[10px] font-semibold">* ملحوظة: في حالة أن العميل محتمل يتم الإشارة إلى ذلك بجانب الجزء الخاص بالكود في بيانات العميل.</p>
+
+            <!-- Market Sector -->
+            <div class="border border-slate-800">
+              <div class="bg-slate-200 border-b border-slate-800 py-1 text-center font-extrabold text-xs">القطاع السوّقي</div>
+              <div class="p-2 flex flex-wrap items-center justify-around gap-3">
+                ${SECTORS.map(s => renderCheck(s, (rep.sectors || []).includes(s))).join('')}
+              </div>
+            </div>
+
+            <!-- Visit Type -->
+            <div class="border border-slate-800">
+              <div class="bg-slate-200 border-b border-slate-800 py-1 text-center font-extrabold text-xs">نوع الزيارة</div>
+              <div class="p-2 flex flex-wrap items-center justify-around gap-3">
+                ${VISIT_TYPES.map(t => renderCheck(t, (rep.visitTypes || []).includes(t))).join('')}
+              </div>
+            </div>
+
+            <!-- Itinerary -->
+            <table class="w-full border-collapse border border-slate-800 text-xs">
+              <thead><tr><th colspan="2" class="bg-slate-200 border border-slate-800 py-1 text-center font-extrabold">تقرير خط سير المأمورية</th></tr></thead>
+              <tbody>
+                ${[0, 1, 2].map(i => `
+                  <tr>
+                    <td class="border border-slate-800 w-10 text-center font-bold bg-slate-50 py-2">${i + 1}</td>
+                    <td class="border border-slate-800 px-3 py-2">${escapeHtml(rep.itinerary?.[i] || '')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+
+            <!-- Assignments -->
+            <table class="w-full border-collapse border border-slate-800 text-xs">
+              <thead><tr><th colspan="2" class="bg-slate-200 border border-slate-800 py-1 text-center font-extrabold">التكليفات</th></tr></thead>
+              <tbody>
+                ${[0, 1, 2].map(i => `
+                  <tr>
+                    <td class="border border-slate-800 w-10 text-center font-bold bg-slate-50 py-2">${i + 1}</td>
+                    <td class="border border-slate-800 px-3 py-2">${escapeHtml(rep.assignments?.[i] || '')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+
+            <!-- Footer Signatures -->
+            <div class="grid grid-cols-3 gap-4 pt-3 text-xs font-bold">
+              <div>توقيع مسؤول التسويق: <span class="font-normal">${escapeHtml(rep.sigRep || '....................')}</span></div>
+              <div class="text-center">مراجعة محاسب / ${escapeHtml(rep.reviewer || 'إبراهيم حسني يونس')}</div>
+              <div class="text-left">يُعتمد ،،، <span class="font-normal">${escapeHtml(rep.approver || '')}</span></div>
+            </div>
+          </div>
+        `;
+        document.getElementById('print-modal').classList.remove('hidden');
+      }
+
+      // ==================== EXCEL / CSV EXPORT & IMPORT ====================
+      function buildExportRows() {
+        const rows = [];
+        state.reports.forEach(rep => {
+          const clientsList = (rep.clients && rep.clients.length) ? rep.clients : [EMPTY_CLIENT()];
+          clientsList.forEach((c, idx) => {
+            rows.push({
+              'رقم التقرير': rep.id,
+              'تاريخ الزيارة': rep.visitDate,
+              'مسؤول التسويق': rep.repName,
+              'ترتيب العميل': idx + 1,
+              'كود العميل': c.hasLC ? `LC ${c.code || ''}`.trim() : (c.code || ''),
+              'عميل محتمل؟': c.isPotential ? 'نعم (محتمل)' : 'لا (حالي)',
+              'اسم الشركة – العميل': c.companyName || '',
+              'الاسم التجاري': c.tradeName || '',
+              'العنوان': c.address || '',
+              'المحافظة': c.governorate || '',
+              'مجال التصنيع': c.manufacturingField || '',
+              'جهة التواصل لدى العميل': c.contactPerson || '',
+              'المسمى الوظيفي لجهة التواصل': c.jobTitle || '',
+              'رقم هاتف جهة التواصل': c.phone || '',
+              'القطاع السوّقي': (rep.sectors || []).join('، '),
+              'نوع الزيارة': (rep.visitTypes || []).join('، '),
+              'خط السير 1': rep.itinerary?.[0] || '',
+              'خط السير 2': rep.itinerary?.[1] || '',
+              'خط السير 3': rep.itinerary?.[2] || '',
+              'التكليفات 1': rep.assignments?.[0] || '',
+              'التكليفات 2': rep.assignments?.[1] || '',
+              'التكليفات 3': rep.assignments?.[2] || '',
+              'توقيع مسؤول التسويق': rep.sigRep || '',
+              'مراجعة محاسب': rep.reviewer || '',
+              'يُعتمد': rep.approver || '',
+              'حالة الاعتماد': rep.status || ''
+            });
+          });
+        });
+        return rows;
+      }
+
+      function exportToExcel() {
+        if (!state.reports.length) {
+          showToast(state.lang === 'ar' ? 'السجل فارغ — أضف زيارة أولاً' : 'Tracker is empty', 'error');
+          return;
+        }
+        const rows = buildExportRows();
+        if (typeof XLSX === 'undefined') {
+          exportToCSV();
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        wb.Workbook = { Views: [{ RTL: true }] };
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws['!cols'] = [
+          { wch: 14 }, { wch: 13 }, { wch: 18 }, { wch: 10 }, { wch: 13 }, { wch: 12 },
+          { wch: 26 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 22 }, { wch: 18 },
+          { wch: 18 }, { wch: 15 }, { wch: 22 }, { wch: 20 }, { wch: 30 }, { wch: 25 },
+          { wch: 20 }, { wch: 30 }, { wch: 25 }, { wch: 20 }, { wch: 18 }, { wch: 20 },
+          { wch: 16 }, { wch: 14 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws, 'تقرير الزيارات');
+
+        // Summary sheet
+        const summaryRows = [
+          { 'المؤشر': 'إجمالي تقارير الزيارة', 'القيمة': state.reports.length },
+          { 'المؤشر': 'إجمالي العملاء المُزارين', 'القيمة': state.reports.reduce((a, r) => a + r.clients.length, 0) },
+          { 'المؤشر': 'العملاء المحتملين', 'القيمة': state.reports.reduce((a, r) => a + r.clients.filter(c => c.isPotential).length, 0) },
+          { 'المؤشر': 'التقارير المعتمدة', 'القيمة': state.reports.filter(r => r.status === 'معتمد').length }
+        ];
+        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+        wsSummary['!cols'] = [{ wch: 28 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'ملخص الإحصائيات');
+
+        const filename = `Shouman_Visit_Tracker_${todayISO()}.xlsx`;
+        XLSX.writeFile(wb, filename);
+        showToast(state.lang === 'ar' ? `تم تصدير ملف الإكسيل: ${filename}` : `Exported ${filename}`);
+      }
+
+      function exportToCSV() {
+        if (!state.reports.length) {
+          showToast(state.lang === 'ar' ? 'السجل فارغ — أضف زيارة أولاً' : 'Tracker is empty', 'error');
+          return;
+        }
+        const rows = buildExportRows();
+        const headers = Object.keys(rows[0]);
+        const csvLines = [
+          headers.map(h => `"${h.replace(/"/g, '""')}"`).join(','),
+          ...rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))
+        ];
+        // Add UTF-8 BOM for proper Arabic display in Microsoft Excel
+        const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Shouman_Visit_Tracker_${todayISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(state.lang === 'ar' ? 'تم تصدير ملف CSV متوافق مع إكسيل' : 'CSV exported');
+      }
+
+      function handleImportFile(file) {
+        if (!file || typeof XLSX === 'undefined') {
+          showToast(state.lang === 'ar' ? 'تعذر قراءة الملف' : 'Could not read file', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+            if (!json.length) {
+              showToast(state.lang === 'ar' ? 'الملف لا يحتوي على صفوف' : 'File has no rows', 'error');
+              return;
+            }
+            const grouped = new Map();
+            json.forEach(row => {
+              const id = String(row['رقم التقرير'] || '').trim() || generateNextId();
+              if (!grouped.has(id)) {
+                grouped.set(id, {
+                  id,
+                  isSample: false,
+                  repName: String(row['مسؤول التسويق'] || '').trim(),
+                  visitDate: String(row['تاريخ الزيارة'] || todayISO()).trim(),
+                  clients: [],
+                  sectors: String(row['القطاع السوّقي'] || '').split(/[،,]/).map(s => s.trim()).filter(Boolean),
+                  visitTypes: String(row['نوع الزيارة'] || '').split(/[،,]/).map(s => s.trim()).filter(Boolean),
+                  itinerary: [String(row['خط السير 1'] || ''), String(row['خط السير 2'] || ''), String(row['خط السير 3'] || '')],
+                  assignments: [String(row['التكليفات 1'] || ''), String(row['التكليفات 2'] || ''), String(row['التكليفات 3'] || '')],
+                  sigRep: String(row['توقيع مسؤول التسويق'] || ''),
+                  reviewer: String(row['مراجعة محاسب'] || 'إبراهيم حسني يونس'),
+                  approver: String(row['يُعتمد'] || ''),
+                  status: String(row['حالة الاعتماد'] || 'قيد المراجعة')
+                });
+              }
+              const rawCode = String(row['كود العميل'] || '').trim();
+              const hasLC = rawCode.toUpperCase().includes('LC');
+              const cleanCode = rawCode.replace(/LC/gi, '').trim();
+              const isPot = String(row['عميل محتمل؟'] || '').includes('نعم') || String(row['عميل محتمل؟'] || '').includes('محتمل');
+
+              grouped.get(id).clients.push({
+                code: cleanCode,
+                hasLC,
+                isPotential: isPot,
+                companyName: String(row['اسم الشركة – العميل'] || '').trim(),
+                tradeName: String(row['الاسم التجاري'] || '').trim(),
+                address: String(row['العنوان'] || '').trim(),
+                governorate: String(row['المحافظة'] || '').trim(),
+                manufacturingField: String(row['مجال التصنيع'] || '').trim(),
+                contactPerson: String(row['جهة التواصل لدى العميل'] || '').trim(),
+                jobTitle: String(row['المسمى الوظيفي لجهة التواصل'] || '').trim(),
+                phone: String(row['رقم هاتف جهة التواصل'] || '').trim()
+              });
+            });
+
+            const imported = Array.from(grouped.values());
+            state.reports = [...imported, ...state.reports.filter(r => !grouped.has(r.id))];
+            saveReports();
+            renderTracker();
+            showToast(state.lang === 'ar' ? `تم استيراد ${imported.length} تقرير بنجاح` : `Imported ${imported.length} reports`);
+          } catch (err) {
+            showToast(state.lang === 'ar' ? 'حدث خطأ أثناء قراءة الملف' : 'Error parsing file', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // ==================== ANALYTICS CHARTS ====================
+      function renderCharts() {
+        if (typeof Chart === 'undefined') return;
+
+        const countMap = (items) => {
+          const map = {};
+          items.forEach(i => { if (i) map[i] = (map[i] || 0) + 1; });
+          return map;
+        };
+
+        const sectorCounts = countMap(state.reports.flatMap(r => r.sectors || []));
+        const typeCounts = countMap(state.reports.flatMap(r => r.visitTypes || []));
+        const govCounts = countMap(state.reports.flatMap(r => (r.clients || []).map(c => c.governorate).filter(Boolean)));
+        const repCounts = countMap(state.reports.map(r => r.repName).filter(Boolean));
+
+        const buildBar = (key, canvasId, map, color, horizontal = false) => {
+          if (charts[key]) charts[key].destroy();
+          const ctx = document.getElementById(canvasId).getContext('2d');
+          const labels = Object.keys(map);
+          const data = Object.values(map);
+          charts[key] = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: labels.length ? labels : ['—'],
+              datasets: [{
+                label: state.lang === 'ar' ? 'العدد' : 'Count',
+                data: data.length ? data : [0],
+                backgroundColor: color,
+                borderRadius: 6,
+                maxBarThickness: 42
+              }]
+            },
+            options: {
+              indexAxis: horizontal ? 'y' : 'x',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, ticks: { precision: 0, font: { family: 'Cairo, Inter, sans-serif' } } },
+                x: { beginAtZero: true, ticks: { precision: 0, font: { family: 'Cairo, Inter, sans-serif' } } }
+              }
+            }
+          });
+        };
+
+        buildBar('sector', 'chart-sector', sectorCounts, '#1e40af', false);
+
+        if (charts.type) charts.type.destroy();
+        const tLabels = Object.keys(typeCounts);
+        const tVals = Object.values(typeCounts);
+        charts.type = new Chart(document.getElementById('chart-type').getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: tLabels.length ? tLabels : ['—'],
+            datasets: [{
+              data: tVals.length ? tVals : [1],
+              backgroundColor: ['#1e40af', '#059669', '#d97706', '#7c3aed', '#dc2626'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { font: { family: 'Cairo, Inter, sans-serif' } } }
+            }
+          }
+        });
+
+        buildBar('gov', 'chart-gov', govCounts, '#059669', true);
+        buildBar('rep', 'chart-rep', repCounts, '#4f46e5', false);
+      }
+
+      // ==================== EVENT WIRING ====================
+      function init() {
+        loadState();
+        document.getElementById('visit-date').value = todayISO();
+
+        // Tab buttons
+        document.querySelectorAll('[data-tab]').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+        });
+
+        // Language toggle
+        document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+          state.lang = state.lang === 'ar' ? 'en' : 'ar';
+          applyLanguage();
+        });
+
+        // Form submit
+        document.getElementById('visit-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const data = readFormData();
+          if (!data.repName) {
+            showToast(state.lang === 'ar' ? 'يرجى إدخال اسم مسؤول التسويق' : 'Please enter representative name', 'error');
+            document.getElementById('rep-name').focus();
+            return;
+          }
+          if (!data.clients.length) {
+            showToast(state.lang === 'ar' ? 'يرجى إدخال بيانات عميل واحد على الأقل' : 'Please enter at least one client', 'error');
+            return;
+          }
+
+          if (state.editingReportId) {
+            const idx = state.reports.findIndex(r => r.id === state.editingReportId);
+            if (idx >= 0) {
+              state.reports[idx] = { ...state.reports[idx], ...data, isSample: false };
+            }
+            showToast(state.lang === 'ar' ? 'تم تحديث التقرير بنجاح' : 'Report updated');
+          } else {
+            state.reports.unshift({
+              id: generateNextId(),
+              isSample: false,
+              ...data
+            });
+            showToast(state.lang === 'ar' ? 'تم حفظ الزيارة وإضافتها لجدول الإكسيل' : 'Visit saved to Excel tracker');
+          }
+
+          saveReports();
+          resetForm();
+          updateBadgesAndKPIs();
+          renderTracker();
+          switchTab('tracker');
+        });
+
+        document.getElementById('btn-reset-form').addEventListener('click', () => resetForm());
+        document.getElementById('btn-cancel-edit').addEventListener('click', () => resetForm());
+        document.getElementById('btn-preview-current').addEventListener('click', () => {
+          const data = readFormData();
+          openPrintPreview({ id: state.editingReportId || 'معاينة جديدة', ...data });
+        });
+
+        // Tracker controls
+        ['tracker-search', 'filter-sector', 'filter-type', 'filter-gov', 'filter-client-status'].forEach(id => {
+          document.getElementById(id).addEventListener('input', renderTracker);
+          document.getElementById(id).addEventListener('change', renderTracker);
+        });
+        document.getElementById('mode-flat').addEventListener('click', () => { state.trackerMode = 'flat'; renderTracker(); });
+        document.getElementById('mode-report').addEventListener('click', () => { state.trackerMode = 'report'; renderTracker(); });
+
+        // Export / Import
+        document.getElementById('btn-export-xlsx').addEventListener('click', exportToExcel);
+        document.getElementById('btn-export-xlsx-top').addEventListener('click', exportToExcel);
+        document.getElementById('btn-export-csv').addEventListener('click', exportToCSV);
+        document.getElementById('import-file-input').addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            handleImportFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        // Banner & empty state buttons
+        document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+          state.bannerDismissed = true;
+          try { localStorage.setItem(BANNER_KEY, '1'); } catch (e) {}
+          document.getElementById('sample-banner').classList.add('hidden');
+        });
+        document.getElementById('btn-clear-all-banner').addEventListener('click', () => {
+          state.reports = state.reports.filter(r => !r.isSample);
+          saveReports();
+          renderTracker();
+          showToast(state.lang === 'ar' ? 'تم مسح البيانات التجريبية' : 'Sample data cleared', 'info');
+        });
+        document.getElementById('btn-clear-all-footer').addEventListener('click', () => {
+          if (!state.reports.length) return;
+          openConfirm(
+            state.lang === 'ar' ? 'مسح جميع السجلات' : 'Clear All Records',
+            state.lang === 'ar' ? 'هل أنت متأكد من مسح كل التقارير المحفوظة في الجدول؟' : 'Are you sure you want to delete all records?',
+            () => {
+              state.reports = [];
+              saveReports();
+              renderTracker();
+              showToast(state.lang === 'ar' ? 'تم مسح جميع السجلات' : 'All records cleared', 'info');
+            }
+          );
+        });
+        document.getElementById('btn-empty-add').addEventListener('click', () => switchTab('form'));
+        document.getElementById('btn-empty-sample').addEventListener('click', () => {
+          state.reports = createSampleData();
+          state.bannerDismissed = false;
+          try { localStorage.removeItem(BANNER_KEY); } catch (e) {}
+          saveReports();
+          renderTracker();
+        });
+
+        // Print modal
+        document.getElementById('btn-close-print').addEventListener('click', () => document.getElementById('print-modal').classList.add('hidden'));
+        document.getElementById('btn-do-print').addEventListener('click', () => window.print());
+        document.getElementById('print-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'print-modal') document.getElementById('print-modal').classList.add('hidden');
+        });
+
+        // Confirm modal
+        document.getElementById('confirm-cancel').addEventListener('click', () => {
+          confirmCallback = null;
+          document.getElementById('confirm-modal').classList.add('hidden');
+        });
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+          const cb = confirmCallback;
+          confirmCallback = null;
+          document.getElementById('confirm-modal').classList.add('hidden');
+          if (cb) cb();
+        });
+
+        applyLanguage();
+        switchTab('form');
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+
+  <!-- ==================== INSTALL APP (PWA) MODAL ==================== -->
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">تثبيت تطبيق شومان على الهاتف</h3>
+            <p class="text-xs text-slate-500">Install Shouman Visit Tracker on your Home Screen</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-install" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-700">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <p class="font-bold text-slate-900 mb-1">Android (Chrome / Edge)</p>
+          <p class="text-xs leading-relaxed">اضغط على زر القائمة (<strong>⋮</strong>) أعلى المتصفح ← اختر <strong>تثبيت التطبيق / Install app</strong> أو <strong>إضافة إلى الشاشة الرئيسية</strong>.</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <p class="font-bold text-slate-900 mb-1">iPhone / iPad (Safari)</p>
+          <p class="text-xs leading-relaxed">افتح الرابط في Safari ← اضغط على زر المشاركة (<strong>Share ↑</strong>) ← اختر <strong>إضافة إلى الشاشة الرئيسية / Add to Home Screen</strong>.</p>
+        </div>
+        <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          ملاحظة: لتفعيل التثبيت المباشر والعمل بدون إنترنت على الهواتف، ارفع ملفات الحزمة المضغوطة (<code>shouman_visit_tracker_pwa.zip</code>) على استضافة HTTPS مجانية مثل Netlify Drop أو GitHub Pages.
+        </p>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" id="btn-ok-install" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition">فهمت</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    (function () {
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('btn-install-app');
+      const modal = document.getElementById('install-modal');
+      const closeModal = () => modal && modal.classList.add('hidden');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            try { await deferredPrompt.userChoice; } catch (e) {}
+            deferredPrompt = null;
+          } else if (modal) {
+            modal.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+          }
+        });
+      }
+
+      const closeBtn = document.getElementById('btn-close-install');
+      const okBtn = document.getElementById('btn-ok-install');
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (okBtn) okBtn.addEventListener('click', closeModal);
+      if (modal) modal.addEventListener('click', (e) => { if (e.target.id === 'install-modal') closeModal(); });
+    })();
+  </script>
+
+
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+
+  <!-- ==================== CLOUD SYNC MODAL (GOOGLE SHEETS) ==================== -->
+  <div id="cloud-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">مزامنة الفريق عبر Google Sheet</h3>
+            <p class="text-xs text-slate-500">تظهر كل الزيارات لكل المندوبين والمديرين فوراً داخل التطبيق</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-cloud" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label for="cloud-url-input" class="block text-xs font-bold text-slate-700 mb-1.5">رابط Google Apps Script Web App (ينتهي بـ <code>/exec</code>)</label>
+          <input id="cloud-url-input" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
+        <div id="cloud-modal-status" class="text-xs px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">
+          غير متصل بالسحابة حالياً (البيانات محلية على هذا الجهاز فقط).
+        </div>
+        <div class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs text-blue-900 space-y-1">
+          <p class="font-bold">طريقة الربط (مرة واحدة فقط):</p>
+          <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+            <li>افتح Google Sheet جديد ← <strong>Extensions → Apps Script</strong>.</li>
+            <li>الصق كود <code>google_apps_script_Code.gs</code> واضغط <strong>Deploy → New deployment → Web app</strong> (اجعل الصلاحية <strong>Anyone</strong>).</li>
+            <li>انسخ الرابط الناتج وضعه هنا واضغط <strong>حفظ وتحديث</strong> (أو ضعه في <code>DEFAULT_CLOUD_API_URL</code> داخل <code>index.html</code> ليُفعّل تلقائياً لكل الفريق).</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button type="button" id="btn-cloud-disconnect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold">فصل الربط</button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-cloud-refresh" class="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold">تحديث البيانات الآن</button>
+          <button type="button" id="btn-cloud-save" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">حفظ والاتصال</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    (function () {
+      // >>> ضع رابط Google Apps Script هنا ليتصل به كل المندوبين تلقائياً <<<
+      const DEFAULT_CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbxIQfB54xv50daIvDDIw0NxofQVxTKGeRw6VBn1D-Q2A6axFuuqGbZCg9ZEewGCQh4iwA/exec';
+      const CLOUD_KEY = 'shouman_cloud_api_url_v1';
+      const STORAGE_KEY = 'shouman_visit_reports_v1';
+
+      function getCloudUrl() {
+        try {
+          return (localStorage.getItem(CLOUD_KEY) || DEFAULT_CLOUD_API_URL || '').trim();
+        } catch (e) {
+          return (DEFAULT_CLOUD_API_URL || '').trim();
+        }
+      }
+
+      function setCloudStatus(mode, text) {
+        const dot = document.getElementById('cloud-dot');
+        const lbl = document.getElementById('cloud-status-label');
+        const box = document.getElementById('cloud-modal-status');
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full ' + (
+            mode === 'online' ? 'bg-emerald-400' :
+            mode === 'syncing' ? 'bg-amber-400 animate-pulse' :
+            mode === 'error' ? 'bg-rose-500' : 'bg-slate-400'
+          );
+        }
+        if (lbl) lbl.textContent = text;
+        if (box) box.textContent = text;
+      }
+
+      async function pullFromCloud(silent = false) {
+        const url = getCloudUrl();
+        if (!url) {
+          setCloudStatus('offline', 'غير متصل بالسحابة (محلي)');
+          return false;
+        }
+        setCloudStatus('syncing', 'جاري التحديث...');
+        try {
+          const res = await fetch(url, { method: 'GET' });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.reports)) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(json.reports));
+            setCloudStatus('online', `متصل بالسحابة (${json.reports.length} تقرير)`);
+            if (!silent) {
+              // Reload UI cleanly so main state displays all shared reports
+              location.reload();
+            }
+            return true;
+          }
+          setCloudStatus('error', 'الرابط لم يرجع بيانات صالحة');
+          return false;
+        } catch (err) {
+          setCloudStatus('error', 'تعذر الاتصال بالسحابة — تحقق من الرابط أو الإنترنت');
+          return false;
+        }
+      }
+
+      async function pushToCloud(action, payload) {
+        const url = getCloudUrl();
+        if (!url) return;
+        setCloudStatus('syncing', 'جاري الحفظ للجميع...');
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action, ...payload })
+          });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.reports)) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(json.reports));
+            setCloudStatus('online', `تمت المزامنة (${json.reports.length} تقرير)`);
+          } else {
+            setCloudStatus('error', 'خطأ أثناء المزامنة السحابية');
+          }
+        } catch (e) {
+          setCloudStatus('error', 'حُفظ محلياً — تعذرت المزامنة حالياً');
+        }
+      }
+
+      // Observe localStorage writes via Save/Delete actions by wrapping form submit & sync hook
+      window.__shoumanCloudPush = pushToCloud;
+      window.__shoumanCloudPull = pullFromCloud;
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const modal = document.getElementById('cloud-modal');
+        const btnOpen = document.getElementById('btn-cloud-sync');
+        const btnClose = document.getElementById('btn-close-cloud');
+        const btnSave = document.getElementById('btn-cloud-save');
+        const btnRefresh = document.getElementById('btn-cloud-refresh');
+        const btnDisconnect = document.getElementById('btn-cloud-disconnect');
+        const input = document.getElementById('cloud-url-input');
+
+        if (btnOpen) btnOpen.addEventListener('click', () => {
+          if (input) input.value = getCloudUrl();
+          if (modal) modal.classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+        });
+        if (btnClose) btnClose.addEventListener('click', () => modal && modal.classList.add('hidden'));
+        if (modal) modal.addEventListener('click', (e) => { if (e.target.id === 'cloud-modal') modal.classList.add('hidden'); });
+
+        if (btnSave) btnSave.addEventListener('click', async () => {
+          const val = (input?.value || '').trim();
+          if (!val || !val.startsWith('https://')) {
+            setCloudStatus('error', 'يرجى إدخال رابط https:// صحيح ينتهي بـ /exec');
+            return;
+          }
+          try { localStorage.setItem(CLOUD_KEY, val); } catch (e) {}
+          const ok = await pullFromCloud(false);
+          if (ok && modal) modal.classList.add('hidden');
+        });
+
+        if (btnRefresh) btnRefresh.addEventListener('click', () => pullFromCloud(false));
+
+        if (btnDisconnect) btnDisconnect.addEventListener('click', () => {
+          try { localStorage.removeItem(CLOUD_KEY); } catch (e) {}
+          if (input) input.value = '';
+          setCloudStatus('offline', 'غير متصل بالسحابة (محلي)');
+        });
+
+        // Push latest saved report whenever the visit form is submitted
+        const form = document.getElementById('visit-form');
+        if (form) {
+          form.addEventListener('submit', () => {
+            setTimeout(() => {
+              try {
+                const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                if (list.length > 0 && !list[0].isSample) {
+                  pushToCloud('upsert', { report: list[0] });
+                }
+              } catch (e) {}
+            }, 350);
+          });
+        }
+
+        // Check connection on load
+        const currentUrl = getCloudUrl();
+        if (currentUrl) {
+          pullFromCloud(true).then(() => {
+            const dot = document.getElementById('cloud-dot');
+            if (dot && dot.className.includes('bg-emerald-400')) {
+              const btnTrack = document.querySelector('[data-tab="tracker"]');
+              if (btnTrack) { /* already hydrated in localStorage for next view */ }
+            }
+          });
+        }
+      });
+    })();
+  </script>
+
+</body>
+</html>
